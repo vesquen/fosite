@@ -30,6 +30,7 @@ var (
 	_ RefreshTokenLifespanProvider                 = (*Config)(nil)
 	_ AccessTokenLifespanProvider                  = (*Config)(nil)
 	_ ScopeStrategyProvider                        = (*Config)(nil)
+	_ RequestedScopePolicyProvider                 = (*Config)(nil)
 	_ AudienceStrategyProvider                     = (*Config)(nil)
 	_ RedirectSecureCheckerProvider                = (*Config)(nil)
 	_ RefreshTokenScopesProvider                   = (*Config)(nil)
@@ -109,6 +110,9 @@ type Config struct {
 
 	// ScopeStrategy sets the scope strategy that should be supported, for example fosite.WildcardScopeStrategy.
 	ScopeStrategy ScopeStrategy
+
+	// RequestedScopePolicy handles requested scopes that are not in the client registration, defaults to fosite.RejectUnregisteredScope.
+	RequestedScopePolicy RequestedScopePolicy
 
 	// AudienceMatchingStrategy sets the audience matching strategy that should be supported, defaults to fosite.DefaultsAudienceMatchingStrategy.
 	AudienceMatchingStrategy AudienceMatchingStrategy
@@ -371,6 +375,14 @@ func (c *Config) GetScopeStrategy(_ context.Context) ScopeStrategy {
 		c.ScopeStrategy = WildcardScopeStrategy
 	}
 	return c.ScopeStrategy
+}
+
+// GetRequestedScopePolicy returns the requested scope policy to be used. Defaults to fosite.RejectUnregisteredScope.
+func (c *Config) GetRequestedScopePolicy(_ context.Context) RequestedScopePolicy {
+	if c.RequestedScopePolicy == nil {
+		return RejectUnregisteredScope
+	}
+	return c.RequestedScopePolicy
 }
 
 // GetAudienceStrategy returns the scope strategy to be used. Defaults to glob scope strategy.

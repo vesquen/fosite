@@ -56,8 +56,9 @@ func TestClientCredentials_HandleTokenEndpointRequest(t *testing.T) {
 			mock: func() {
 				areq.EXPECT().GetGrantTypes().Return(fosite.Arguments{"client_credentials"})
 				areq.EXPECT().GetRequestedScopes().Return([]string{})
+				areq.EXPECT().SetRequestedScopes(fosite.Arguments{})
 				areq.EXPECT().GetRequestedAudience().Return([]string{"https://www.ory.sh/not-api"})
-				areq.EXPECT().GetClient().Return(&fosite.DefaultClient{
+				areq.EXPECT().GetClient().Times(2).Return(&fosite.DefaultClient{
 					GrantTypes: fosite.Arguments{"client_credentials"},
 					Audience:   []string{"https://www.ory.sh/api"},
 				})
@@ -69,7 +70,7 @@ func TestClientCredentials_HandleTokenEndpointRequest(t *testing.T) {
 			mock: func() {
 				areq.EXPECT().GetGrantTypes().Return(fosite.Arguments{"client_credentials"})
 				areq.EXPECT().GetRequestedScopes().Return([]string{"foo", "bar", "baz.bar"})
-				areq.EXPECT().GetClient().Return(&fosite.DefaultClient{
+				areq.EXPECT().GetClient().Times(2).Return(&fosite.DefaultClient{
 					GrantTypes: fosite.Arguments{"client_credentials"},
 					Scopes:     []string{"foo"},
 				})
@@ -81,8 +82,9 @@ func TestClientCredentials_HandleTokenEndpointRequest(t *testing.T) {
 				areq.EXPECT().GetSession().Return(new(fosite.DefaultSession))
 				areq.EXPECT().GetGrantTypes().Return(fosite.Arguments{"client_credentials"})
 				areq.EXPECT().GetRequestedScopes().Return([]string{"foo", "bar", "baz.bar"})
+				areq.EXPECT().SetRequestedScopes(fosite.Arguments{"foo", "bar", "baz.bar"})
 				areq.EXPECT().GetRequestedAudience().Return([]string{})
-				areq.EXPECT().GetClient().Return(&fosite.DefaultClient{
+				areq.EXPECT().GetClient().Times(2).Return(&fosite.DefaultClient{
 					GrantTypes: fosite.Arguments{"client_credentials"},
 					Scopes:     []string{"foo", "bar", "baz"},
 				})

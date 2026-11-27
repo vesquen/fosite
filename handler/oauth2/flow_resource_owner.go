@@ -26,6 +26,7 @@ type ResourceOwnerPasswordCredentialsGrantHandler struct {
 	RefreshTokenStrategy                         RefreshTokenStrategy
 	Config                                       interface {
 		fosite.ScopeStrategyProvider
+		fosite.RequestedScopePolicyProvider
 		fosite.AudienceStrategyProvider
 		fosite.RefreshTokenScopesProvider
 		fosite.RefreshTokenLifespanProvider
@@ -49,10 +50,8 @@ func (c *ResourceOwnerPasswordCredentialsGrantHandler) HandleTokenEndpointReques
 	}
 
 	client := request.GetClient()
-	for _, scope := range request.GetRequestedScopes() {
-		if !c.Config.GetScopeStrategy(ctx)(client.GetScopes(), scope) {
-			return errorsx.WithStack(fosite.ErrInvalidScope.WithHintf("The OAuth 2.0 Client is not allowed to request scope '%s'.", scope))
-		}
+	if err := fosite.ApplyRequestedScopePolicy(ctx, c.Config, request); err != nil {
+		return err
 	}
 
 	if err := c.Config.GetAudienceStrategy(ctx)(client.GetAudience(), request.GetRequestedAudience()); err != nil {

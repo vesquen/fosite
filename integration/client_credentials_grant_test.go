@@ -148,3 +148,52 @@ func runClientCredentialsGrantTest(t *testing.T, strategy oauth2.AccessTokenStra
 		})
 	}
 }
+
+func TestClientCredentialsFlowIgnoreUnregisteredScope(t *testing.T) {
+	for _, strategy := range []oauth2.AccessTokenStrategy{
+		hmacStrategy,
+	} {
+		runClientCredentialsGrantIgnoreUnregisteredScopeTest(t, strategy)
+	}
+}
+
+func runClientCredentialsGrantIgnoreUnregisteredScopeTest(t *testing.T, strategy oauth2.AccessTokenStrategy) {
+	f := compose.Compose(&fosite.Config{RequestedScopePolicy: fosite.IgnoreUnregisteredScope}, fositeStore, strategy, compose.OAuth2ClientCredentialsGrantFactory, compose.OAuth2TokenIntrospectionFactory)
+	ts := mockServer(t, f, &fosite.DefaultSession{})
+	defer ts.Close()
+
+	for k, c := range []struct {
+		description string
+		scopes      []string
+		err         bool
+	}{
+		{
+			description: "should pass and ignore the unregistered scope",
+			scopes:      []string{"fosite", "not-registered"},
+		},
+		{
+			description: "should fail because all scopes are unregistered",
+			scopes:      []string{"not-registered"},
+			err:         true,
+		},
+	} {
+		t.Run(fmt.Sprintf("case=%d/description=%s", k, c.description), func(t *testing.T) {
+			oauthClient := newOAuth2AppClient(ts)
+			oauthClient.Scopes = c.scopes
+
+			token, err := oauthClient.Token(goauth.NoContext)
+			if c.err {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "invalid_scope")
+				return
+			}
+			require.NoError(t, err)
+			require.NotEmpty(t, token.AccessToken)
+			assert.Equal(t, "fosite", token.Extra("scope"))
+
+			var j json.RawMessage
+			introspect(t, ts, token.AccessToken, &j, oauthClient.ClientID, oauthClient.ClientSecret)
+			assert.Equal(t, "fosite", gjson.GetBytes(j, "scope").String())
+		})
+	}
+}

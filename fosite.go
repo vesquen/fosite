@@ -111,6 +111,7 @@ type Configurator interface {
 	GetJWTMaxDurationProvider
 	AudienceStrategyProvider
 	ScopeStrategyProvider
+	RequestedScopePolicyProvider
 	RedirectSecureCheckerProvider
 	OmitRedirectScopeParamProvider
 	SanitationAllowedProvider

@@ -181,3 +181,52 @@ func runAuthorizeCodeGrantDupeCodeTest(t *testing.T, strategy interface{}) {
 	require.NoError(t, err)
 	require.Equal(t, http.StatusUnauthorized, resp.StatusCode)
 }
+
+func TestAuthorizeCodeFlowIgnoreUnregisteredScope(t *testing.T) {
+	for _, strategy := range []oauth2.AccessTokenStrategy{
+		hmacStrategy,
+	} {
+		runAuthorizeCodeGrantIgnoreUnregisteredScopeTest(t, strategy)
+	}
+}
+
+func runAuthorizeCodeGrantIgnoreUnregisteredScopeTest(t *testing.T, strategy interface{}) {
+	f := compose.Compose(&fosite.Config{RequestedScopePolicy: fosite.IgnoreUnregisteredScope}, fositeStore, strategy, compose.OAuth2AuthorizeExplicitFactory, compose.OAuth2TokenIntrospectionFactory)
+	ts := mockServer(t, f, &fosite.DefaultSession{})
+	defer ts.Close()
+
+	fositeStore.Clients["my-client"].(*fosite.DefaultClient).RedirectURIs[0] = ts.URL + "/callback"
+
+	for k, c := range []struct {
+		description    string
+		scopes         []string
+		authStatusCode int
+	}{
+		{
+			description:    "should pass and ignore the unregistered scope",
+			scopes:         []string{"fosite", "not-registered"},
+			authStatusCode: http.StatusOK,
+		},
+		{
+			description:    "should fail because all scopes are unregistered",
+			scopes:         []string{"not-registered"},
+			authStatusCode: http.StatusNotAcceptable,
+		},
+	} {
+		t.Run(fmt.Sprintf("case=%d/description=%s", k, c.description), func(t *testing.T) {
+			oauthClient := newOAuth2Client(ts)
+			oauthClient.Scopes = c.scopes
+
+			resp, err := http.Get(oauthClient.AuthCodeURL("12345678901234567890"))
+			require.NoError(t, err)
+			require.Equal(t, c.authStatusCode, resp.StatusCode)
+
+			if resp.StatusCode == http.StatusOK {
+				token, err := oauthClient.Exchange(goauth.NoContext, resp.Request.URL.Query().Get("code"))
+				require.NoError(t, err)
+				require.NotEmpty(t, token.AccessToken)
+				assert.Equal(t, "fosite", token.Extra("scope"))
+			}
+		})
+	}
+}

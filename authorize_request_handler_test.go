@@ -207,6 +207,36 @@ func TestNewAuthorizeRequest(t *testing.T) {
 				},
 			},
 		},
+		{
+			desc: "should ignore requested scope that is not in the client registration",
+			conf: &Fosite{Store: store, Config: &Config{ScopeStrategy: ExactScopeStrategy, AudienceMatchingStrategy: DefaultAudienceMatchingStrategy, RequestedScopePolicy: IgnoreUnregisteredScope}},
+			query: url.Values{
+				"redirect_uri":  {"https://foo.bar/cb"},
+				"client_id":     {"1234"},
+				"response_type": {"code token"},
+				"state":         {"strong-state"},
+				"scope":         {"foo bar baz"},
+			},
+			mock: func() {
+				store.EXPECT().GetClient(gomock.Any(), "1234").Return(&DefaultClient{
+					ResponseTypes: []string{"code token"},
+					RedirectURIs:  []string{"https://foo.bar/cb"},
+					Scopes:        []string{"foo", "bar"},
+				}, nil)
+			},
+			expect: &AuthorizeRequest{
+				RedirectURI:   redir,
+				ResponseTypes: []string{"code", "token"},
+				State:         "strong-state",
+				Request: Request{
+					Client: &DefaultClient{
+						ResponseTypes: []string{"code token"}, RedirectURIs: []string{"https://foo.bar/cb"},
+						Scopes: []string{"foo", "bar"},
+					},
+					RequestedScope: []string{"foo", "bar"},
+				},
+			},
+		},
 		/* repeated audience parameter */
 		{
 			desc: "repeated audience parameter",

@@ -63,6 +63,12 @@ type ScopeStrategyProvider interface {
 	GetScopeStrategy(ctx context.Context) ScopeStrategy
 }
 
+// RequestedScopePolicyProvider returns the provider for configuring the requested scope policy.
+type RequestedScopePolicyProvider interface {
+	// GetRequestedScopePolicy returns the requested scope policy.
+	GetRequestedScopePolicy(ctx context.Context) RequestedScopePolicy
+}
+
 // AudienceStrategyProvider returns the provider for configuring the audience strategy.
 type AudienceStrategyProvider interface {
 	// GetAudienceStrategy returns the audience strategy.
